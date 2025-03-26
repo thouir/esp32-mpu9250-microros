@@ -1,0 +1,46 @@
+fatal: detected dubious ownership in repository at '/opt/esp/idf'
+To add an exception for this directory, call:
+
+	git config --global --add safe.directory /opt/esp/idf
+CMake Error at /opt/esp/idf/tools/cmake/component.cmake:224 (message):
+  CMake Warning (dev) at build_properties.temp.cmake:8:
+
+    Syntax Warning in cmake code at column 51
+
+  
+
+    Argument not separated from preceding token by whitespace.
+
+  Call Stack (most recent call first):
+
+    /opt/esp/idf/tools/cmake/scripts/component_get_requirements.cmake:3 (include)
+
+  This warning is for project developers.  Use -Wno-dev to suppress it.
+
+  
+
+  CMake Error at
+  /opt/esp/tools/cmake/3.24.0/share/cmake-3.24/Modules/ExternalProject.cmake:1253
+  (define_property):
+
+    define_property command is not scriptable
+
+  Call Stack (most recent call first):
+
+    /opt/esp/idf/tools/cmake/kconfig.cmake:1 (include)
+    /opt/esp/idf/tools/cmake/idf.cmake:43 (include)
+    /opt/esp/idf/tools/cmake/project.cmake:12 (include)
+    //micro_ros_espidf_component/CMakeLists.txt:5 (include)
+    /opt/esp/idf/tools/cmake/scripts/component_get_requirements.cmake:106 (include)
+    /opt/esp/idf/tools/cmake/scripts/component_get_requirements.cmake:124 (__component_get_requirements)
+
+  
+
+  
+
+Call Stack (most recent call first):
+  /opt/esp/idf/tools/cmake/build.cmake:553 (__component_get_requirements)
+  /opt/esp/idf/tools/cmake/project.cmake:440 (idf_build_process)
+  CMakeLists.txt:6 (project)
+
+

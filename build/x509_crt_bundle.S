@@ -1,4 +1,4 @@
-/* * Data converted from /micro_ros_espidf_component/my_esp_project/build/esp-idf/mbedtls/x509_crt_bundle
+/* * Data converted from /micro_ros_espidf_component/build/esp-idf/mbedtls/x509_crt_bundle
  */
 .data
 .section .rodata.embedded

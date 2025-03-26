@@ -2,34 +2,34 @@
 	"sources" : 
 	[
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/CMakeFiles/bootloader"
+			"file" : "/micro_ros_espidf_component/build/CMakeFiles/bootloader"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/CMakeFiles/bootloader.rule"
+			"file" : "/micro_ros_espidf_component/build/CMakeFiles/bootloader.rule"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/CMakeFiles/bootloader-complete.rule"
+			"file" : "/micro_ros_espidf_component/build/CMakeFiles/bootloader-complete.rule"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/bootloader-prefix/src/bootloader-stamp/bootloader-build.rule"
+			"file" : "/micro_ros_espidf_component/build/bootloader-prefix/src/bootloader-stamp/bootloader-build.rule"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/bootloader-prefix/src/bootloader-stamp/bootloader-configure.rule"
+			"file" : "/micro_ros_espidf_component/build/bootloader-prefix/src/bootloader-stamp/bootloader-configure.rule"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/bootloader-prefix/src/bootloader-stamp/bootloader-download.rule"
+			"file" : "/micro_ros_espidf_component/build/bootloader-prefix/src/bootloader-stamp/bootloader-download.rule"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/bootloader-prefix/src/bootloader-stamp/bootloader-install.rule"
+			"file" : "/micro_ros_espidf_component/build/bootloader-prefix/src/bootloader-stamp/bootloader-install.rule"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/bootloader-prefix/src/bootloader-stamp/bootloader-mkdir.rule"
+			"file" : "/micro_ros_espidf_component/build/bootloader-prefix/src/bootloader-stamp/bootloader-mkdir.rule"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/bootloader-prefix/src/bootloader-stamp/bootloader-patch.rule"
+			"file" : "/micro_ros_espidf_component/build/bootloader-prefix/src/bootloader-stamp/bootloader-patch.rule"
 		},
 		{
-			"file" : "/micro_ros_espidf_component/my_esp_project/build/bootloader-prefix/src/bootloader-stamp/bootloader-update.rule"
+			"file" : "/micro_ros_espidf_component/build/bootloader-prefix/src/bootloader-stamp/bootloader-update.rule"
 		}
 	],
 	"target" : 

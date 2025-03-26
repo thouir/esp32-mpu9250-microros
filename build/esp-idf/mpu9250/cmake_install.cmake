@@ -1,4 +1,4 @@
-# Install script for directory: /micro_ros_espidf_component/my_esp_project/components/mpu9250
+# Install script for directory: /micro_ros_espidf_component/components/mpu9250
 
 # Set the install prefix
 if(NOT DEFINED CMAKE_INSTALL_PREFIX)

@@ -299,7 +299,7 @@ rule C_STATIC_LIBRARY_LINKER____idf_main_
 # Rule for re-running cmake.
 
 rule RERUN_CMAKE
-  command = /opt/esp/tools/cmake/3.24.0/bin/cmake --regenerate-during-build -S/opt/esp/idf/components/bootloader/subproject -B/micro_ros_espidf_component/my_esp_project/build/bootloader
+  command = /opt/esp/tools/cmake/3.24.0/bin/cmake --regenerate-during-build -S/opt/esp/idf/components/bootloader/subproject -B/micro_ros_espidf_component/build/bootloader
   description = Re-running CMake...
   generator = 1
 

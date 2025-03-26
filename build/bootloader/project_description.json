@@ -1,8 +1,8 @@
 {
     "project_name":       "bootloader",
     "project_path":       "/opt/esp/idf/components/bootloader/subproject",
-    "build_dir":          "/micro_ros_espidf_component/my_esp_project/build/bootloader",
-    "config_file":        "/micro_ros_espidf_component/my_esp_project/sdkconfig",
+    "build_dir":          "/micro_ros_espidf_component/build/bootloader",
+    "config_file":        "/micro_ros_espidf_component/sdkconfig",
     "config_defaults":    "",
     "bootloader_elf":     "",
     "app_elf":            "bootloader.elf",

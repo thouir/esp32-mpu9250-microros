@@ -39,6 +39,6 @@ endif()
 
 if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   # Include the install script for the subdirectory.
-  include("/micro_ros_espidf_component/my_esp_project/build/bootloader/esp-idf/esp_hw_support/port/esp32/cmake_install.cmake")
+  include("/micro_ros_espidf_component/build/bootloader/esp-idf/esp_hw_support/port/esp32/cmake_install.cmake")
 endif()
 

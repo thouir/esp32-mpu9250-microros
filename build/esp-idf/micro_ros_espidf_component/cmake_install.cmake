@@ -1,4 +1,4 @@
-# Install script for directory: /micro_ros_espidf_component/my_esp_project/components/micro_ros_espidf_component
+# Install script for directory: /micro_ros_espidf_component/components/micro_ros_espidf_component
 
 # Set the install prefix
 if(NOT DEFINED CMAKE_INSTALL_PREFIX)
