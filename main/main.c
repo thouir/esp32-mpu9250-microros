@@ -1,206 +1,435 @@
+/* previous test
+
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
-#include <unistd.h>
-#include <math.h>
-
-#ifndef M_PI
-#define M_PI 3.14159265358979323846
-#endif
-
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "esp_log.h"
-#include "driver/uart.h"
 #include "driver/i2c.h"
+#include "driver/uart.h"
 
+// Micro-ROS includes
 #include <rcl/rcl.h>
 #include <rcl/error_handling.h>
 #include <rclc/rclc.h>
 #include <rclc/executor.h>
-#include <sensor_msgs/msg/imu.h>
-#include <sensor_msgs/msg/magnetic_field.h>
-#include <rosidl_runtime_c/string_functions.h>
-
-#include <rmw_microxrcedds_c/config.h>
 #include <rmw_microros/rmw_microros.h>
-#include "esp32_serial_transport.h"
-#include "mpu9250.h"
+#include <sensor_msgs/msg/imu.h>
 
-// Define TAG for logging
-static const char *TAG = "mpu9250_micro_ros";
+// I2C Configuration
+#define I2C_MASTER_SCL_IO    22
+#define I2C_MASTER_SDA_IO    21
+#define I2C_MASTER_NUM       I2C_NUM_0
+#define I2C_MASTER_FREQ_HZ   400000
 
-// Define UART port
-static size_t uart_port = UART_NUM_0;
+// UART Configuration for Micro-ROS
+#define UART_NUM UART_NUM_0
+#define BUF_SIZE (1024)
 
-// Error handling macros
-#define RCCHECK(fn) { rcl_ret_t temp_rc = fn; if((temp_rc != RCL_RET_OK)){printf("Failed status on line %d: %d. Aborting.\n",__LINE__,(int)temp_rc);vTaskDelete(NULL);}}
-#define RCSOFTCHECK(fn) { rcl_ret_t temp_rc = fn; if((temp_rc != RCL_RET_OK)){printf("Failed status on line %d: %d. Continuing.\n",__LINE__,(int)temp_rc);}}
+// MPU9250 Registers
+#define MPU9250_ADDR         0x68
+#define WHO_AM_I             0x75
+#define PWR_MGMT_1           0x6B
+#define ACCEL_XOUT_H         0x3B
+#define GYRO_XOUT_H          0x43
 
-// Global variables
-rcl_publisher_t imu_publisher;
-rcl_publisher_t mag_publisher;
-sensor_msgs__msg__Imu *imu_msg;
-sensor_msgs__msg__MagneticField *mag_msg;
+rcl_publisher_t publisher;
+sensor_msgs__msg__Imu *imu_msg;  // Changed to pointer
 rclc_executor_t executor;
 rclc_support_t support;
 rcl_allocator_t allocator;
 rcl_node_t node;
-rcl_timer_t timer;
 
-// IMU calibration data
-calibration_t cal = {
-    // Magnetometer calibration
-    .mag_offset = {0, 0, 0},
-    .mag_scale = {1, 1, 1},
-    // Gyroscope bias offset
-    .gyro_bias_offset = {0, 0, 0},
-    // Accelerometer calibration
-    .accel_offset = {0, 0, 0},
-    .accel_scale_lo = {-1, -1, -1},
-    .accel_scale_hi = {1, 1, 1}
-};
-
-void timer_callback(rcl_timer_t *timer, int64_t last_call_time) {
-    RCLC_UNUSED(last_call_time);
-    if (timer != NULL) {
-        vector_t accel, gyro, mag;
-        
-        // Read sensor data
-        esp_err_t ret = get_accel_gyro_mag(&accel, &gyro, &mag);
-        if (ret != ESP_OK) {
-            ESP_LOGE(TAG, "Failed to read IMU data");
-            return;
-        }
-        
-        // Fill IMU message
-        imu_msg->header.stamp.sec = 0;  // Will be filled by Micro-ROS
-        imu_msg->header.stamp.nanosec = 0;
-        rosidl_runtime_c__String__assign(&imu_msg->header.frame_id, "imu_link");
-        
-        // Accelerometer (m/s²)
-        imu_msg->linear_acceleration.x = accel.x * 9.80665;
-        imu_msg->linear_acceleration.y = accel.y * 9.80665;
-        imu_msg->linear_acceleration.z = accel.z * 9.80665;
-        
-        // Gyroscope (rad/s)
-        imu_msg->angular_velocity.x = gyro.x * (M_PI / 180.0);
-        imu_msg->angular_velocity.y = gyro.y * (M_PI / 180.0);
-        imu_msg->angular_velocity.z = gyro.z * (M_PI / 180.0);
-        
-        // Magnetometer (Tesla)
-        mag_msg->header.stamp.sec = 0;
-        mag_msg->header.stamp.nanosec = 0;
-        rosidl_runtime_c__String__assign(&mag_msg->header.frame_id, "imu_link");
-        mag_msg->magnetic_field.x = mag.x * 1e-6;
-        mag_msg->magnetic_field.y = mag.y * 1e-6;
-        mag_msg->magnetic_field.z = mag.z * 1e-6;
-        
-        // Publish messages
-        RCSOFTCHECK(rcl_publish(&imu_publisher, imu_msg, NULL));
-        RCSOFTCHECK(rcl_publish(&mag_publisher, mag_msg, NULL));
-    }
+// Custom transport functions
+static bool esp32_serial_transport_open(struct uxrCustomTransport *transport) {
+    (void)transport;
+    return true;
 }
 
-void micro_ros_task(void *arg) {
-    // Initialize Micro-ROS
-    allocator = rcl_get_default_allocator();
-    RCCHECK(rclc_support_init(&support, 0, NULL, &allocator));
-    
-    // Create node
-    RCCHECK(rclc_node_init_default(&node, "esp32_imu_node", "", &support));
-    
-    // Create publishers
-    RCCHECK(rclc_publisher_init_default(
-        &imu_publisher,
-        &node,
-        ROSIDL_GET_MSG_TYPE_SUPPORT(sensor_msgs, msg, Imu),
-        "imu/data_raw"));
-        
-    RCCHECK(rclc_publisher_init_default(
-        &mag_publisher,
-        &node,
-        ROSIDL_GET_MSG_TYPE_SUPPORT(sensor_msgs, msg, MagneticField),
-        "imu/mag"));
-    
-    // Create timer (20ms = 50Hz)
-    const unsigned int timer_timeout = 20;
-    RCCHECK(rclc_timer_init_default(
-        &timer,
-        &support,
-        RCL_MS_TO_NS(timer_timeout),
-        timer_callback));
-    
-    // Create executor
-    RCCHECK(rclc_executor_init(&executor, &support.context, 1, &allocator));
-    RCCHECK(rclc_executor_add_timer(&executor, &timer));
-    
-    // Initialize IMU
-    esp_err_t ret = i2c_mpu9250_init(&cal);
-    if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to initialize MPU9250");
-        vTaskDelete(NULL);
-    }
-    
-    // Initialize messages
-    imu_msg = sensor_msgs__msg__Imu__create();
-    mag_msg = sensor_msgs__msg__MagneticField__create();
-    
-    // Initialize covariance matrices
-    for (int i = 0; i < 9; i++) {
-        imu_msg->linear_acceleration_covariance[i] = 0;
-        imu_msg->angular_velocity_covariance[i] = 0;
-        mag_msg->magnetic_field_covariance[i] = 0;
-    }
-    
-    // Set diagonal elements (variances)
-    imu_msg->linear_acceleration_covariance[0] = 0.01;  // X
-    imu_msg->linear_acceleration_covariance[4] = 0.01;  // Y
-    imu_msg->linear_acceleration_covariance[8] = 0.01;  // Z
-    
-    imu_msg->angular_velocity_covariance[0] = 0.01;  // X
-    imu_msg->angular_velocity_covariance[4] = 0.01;  // Y
-    imu_msg->angular_velocity_covariance[8] = 0.01;  // Z
-    
-    mag_msg->magnetic_field_covariance[0] = 0.01;  // X
-    mag_msg->magnetic_field_covariance[4] = 0.01;  // Y
-    mag_msg->magnetic_field_covariance[8] = 0.01;  // Z
-    
-    ESP_LOGI(TAG, "MPU9250 Micro-ROS node started");
-    
-    // Main loop
-    while (1) {
-        rclc_executor_spin_some(&executor, RCL_MS_TO_NS(100));
-        usleep(10000);
-    }
-    
-    // Cleanup (not normally reached)
-    sensor_msgs__msg__Imu__destroy(imu_msg);
-    sensor_msgs__msg__MagneticField__destroy(mag_msg);
-    RCCHECK(rcl_publisher_fini(&imu_publisher, &node));
-    RCCHECK(rcl_publisher_fini(&mag_publisher, &node));
-    RCCHECK(rcl_node_fini(&node));
-    vTaskDelete(NULL);
+static bool esp32_serial_transport_close(struct uxrCustomTransport *transport) {
+    (void)transport;
+    return true;
 }
 
-void app_main(void) {
-#if defined(RMW_UXRCE_TRANSPORT_CUSTOM)
+static size_t esp32_serial_transport_write(struct uxrCustomTransport *transport, const uint8_t *buf, size_t len, uint8_t *error) {
+    (void)transport;
+    (void)error;
+    return uart_write_bytes(UART_NUM, (const char*)buf, len);
+}
+
+static size_t esp32_serial_transport_read(struct uxrCustomTransport *transport, uint8_t *buf, size_t len, int timeout_ms, uint8_t *error) {
+    (void)transport;
+    (void)error;
+    const TickType_t timeout_ticks = (timeout_ms == 0) ? 0 : pdMS_TO_TICKS(timeout_ms);
+    return uart_read_bytes(UART_NUM, buf, len, timeout_ticks);
+}
+
+void i2c_master_init() {
+    i2c_config_t conf = {
+        .mode = I2C_MODE_MASTER,
+        .sda_io_num = I2C_MASTER_SDA_IO,
+        .scl_io_num = I2C_MASTER_SCL_IO,
+        .sda_pullup_en = GPIO_PULLUP_ENABLE,
+        .scl_pullup_en = GPIO_PULLUP_ENABLE,
+        .master.clk_speed = I2C_MASTER_FREQ_HZ,
+    };
+    i2c_param_config(I2C_MASTER_NUM, &conf);
+    i2c_driver_install(I2C_MASTER_NUM, conf.mode, 0, 0, 0);
+}
+
+uint8_t mpu9250_read_byte(uint8_t reg) {
+    uint8_t data;
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, reg, true);
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_READ, true);
+    i2c_master_read_byte(cmd, &data, I2C_MASTER_NACK);
+    i2c_master_stop(cmd);
+    i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+    return data;
+}
+
+void mpu9250_write_byte(uint8_t reg, uint8_t data) {
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, reg, true);
+    i2c_master_write_byte(cmd, data, true);
+    i2c_master_stop(cmd);
+    i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+}
+
+void mpu9250_init() {
+    mpu9250_write_byte(PWR_MGMT_1, 0x00);
+    vTaskDelay(100 / portTICK_PERIOD_MS);
+    printf("MPU9250 ID: 0x%02X\n", mpu9250_read_byte(WHO_AM_I));
+}
+
+void read_accelerometer(float *accel) {
+    uint8_t data[6];
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, ACCEL_XOUT_H, true);
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_READ, true);
+    i2c_master_read(cmd, data, 6, I2C_MASTER_LAST_NACK);
+    i2c_master_stop(cmd);
+    i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+
+    accel[0] = (int16_t)((data[0] << 8) | data[1]) * (2.0f * 9.81f) / 32768.0f;
+    accel[1] = (int16_t)((data[2] << 8) | data[3]) * (2.0f * 9.81f) / 32768.0f;
+    accel[2] = (int16_t)((data[4] << 8) | data[5]) * (2.0f * 9.81f) / 32768.0f;
+}
+
+void read_gyroscope(float *gyro) {
+    uint8_t data[6];
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, GYRO_XOUT_H, true);
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_READ, true);
+    i2c_master_read(cmd, data, 6, I2C_MASTER_LAST_NACK);
+    i2c_master_stop(cmd);
+    i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+
+    gyro[0] = (int16_t)((data[0] << 8) | data[1]) * (250.0f * 3.14159f / 180.0f) / 32768.0f;
+    gyro[1] = (int16_t)((data[2] << 8) | data[3]) * (250.0f * 3.14159f / 180.0f) / 32768.0f;
+    gyro[2] = (int16_t)((data[4] << 8) | data[5]) * (250.0f * 3.14159f / 180.0f) / 32768.0f;
+}
+
+void microros_init() {
+    // Initialize UART
+    uart_config_t uart_config = {
+        .baud_rate = 115200,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE
+    };
+    uart_param_config(UART_NUM, &uart_config);
+    uart_driver_install(UART_NUM, BUF_SIZE * 2, 0, 0, NULL, 0);
+
+    // Set up Micro-ROS transport
     rmw_uros_set_custom_transport(
         true,
-        (void *) &uart_port,
-        esp32_serial_open,
-        esp32_serial_close,
-        esp32_serial_write,
-        esp32_serial_read
-    );
-#else
-#error micro-ROS transports misconfigured
-#endif
-
-    // Start Micro-ROS task
-    xTaskCreate(micro_ros_task,
-        "uros_task",
-        16384,  // Need sufficient stack space
         NULL,
-        5,      // Priority
-        NULL);
+        esp32_serial_transport_open,
+        esp32_serial_transport_close,
+        esp32_serial_transport_write,
+        esp32_serial_transport_read
+    );
+
+    allocator = rcl_get_default_allocator();
+    rclc_support_init(&support, 0, NULL, &allocator);
+    rclc_node_init_default(&node, "mpu9250_node", "", &support);
+    
+    // Create publisher
+    rclc_publisher_init_default(
+        &publisher,
+        &node,
+        ROSIDL_GET_MSG_TYPE_SUPPORT(sensor_msgs, msg, Imu),
+        "imu_data");
+    
+    // Allocate message memory
+    imu_msg = sensor_msgs__msg__Imu__create();
+    imu_msg->header.frame_id.data = "imu_link";
+    imu_msg->header.frame_id.size = strlen("imu_link");
+    imu_msg->header.frame_id.capacity = imu_msg->header.frame_id.size + 1;
+}
+
+void microros_task(void *arg) {
+    while (1) {
+        float accel[3], gyro[3];
+        read_accelerometer(accel);
+        read_gyroscope(gyro);
+
+        imu_msg->linear_acceleration.x = accel[0];
+        imu_msg->linear_acceleration.y = accel[1];
+        imu_msg->linear_acceleration.z = accel[2];
+        imu_msg->angular_velocity.x = gyro[0];
+        imu_msg->angular_velocity.y = gyro[1];
+        imu_msg->angular_velocity.z = gyro[2];
+
+        rcl_ret_t ret = rcl_publish(&publisher, imu_msg, NULL);
+        if (ret != RCL_RET_OK) {
+            printf("Failed to publish: %ld\n", ret);
+        }
+        
+        vTaskDelay(100 / portTICK_PERIOD_MS);
+    }
+}
+
+void app_main() {
+    i2c_master_init();
+    mpu9250_init();
+    microros_init();
+    xTaskCreate(microros_task, "microros_task", 10000, NULL, 5, NULL);
+}
+*/
+
+
+
+
+/*Test if the MPU9250 sensor is working by reading the WHO_AM_I register*/
+
+#include <stdio.h>
+#include <stdint.h>
+#include <string.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "driver/i2c.h"
+#include "driver/uart.h"
+
+// Micro-ROS includes
+#include <rcl/rcl.h>
+#include <rcl/error_handling.h>
+#include <rclc/rclc.h>
+#include <rclc/executor.h>
+#include <rmw_microros/rmw_microros.h>
+#include <sensor_msgs/msg/imu.h>
+
+// I2C Configuration
+#define I2C_MASTER_SCL_IO    22
+#define I2C_MASTER_SDA_IO    21
+#define I2C_MASTER_NUM       I2C_NUM_0
+#define I2C_MASTER_FREQ_HZ   400000
+
+// UART Configuration for Micro-ROS
+#define UART_NUM UART_NUM_0
+#define BUF_SIZE (1024)
+
+// MPU9250 Registers
+#define MPU9250_ADDR         0x68
+#define WHO_AM_I             0x75
+#define PWR_MGMT_1           0x6B
+#define ACCEL_XOUT_H         0x3B
+#define GYRO_XOUT_H          0x43
+
+rcl_publisher_t publisher;
+sensor_msgs__msg__Imu *imu_msg;  // Changed to pointer
+rclc_executor_t executor;
+rclc_support_t support;
+rcl_allocator_t allocator;
+rcl_node_t node;
+
+// Custom transport functions
+static bool esp32_serial_transport_open(struct uxrCustomTransport *transport) {
+    (void)transport;
+    return true;
+}
+
+static bool esp32_serial_transport_close(struct uxrCustomTransport *transport) {
+    (void)transport;
+    return true;
+}
+
+static size_t esp32_serial_transport_write(struct uxrCustomTransport *transport, const uint8_t *buf, size_t len, uint8_t *error) {
+    (void)transport;
+    (void)error;
+    return uart_write_bytes(UART_NUM, (const char*)buf, len);
+}
+
+static size_t esp32_serial_transport_read(struct uxrCustomTransport *transport, uint8_t *buf, size_t len, int timeout_ms, uint8_t *error) {
+    (void)transport;
+    (void)error;
+    const TickType_t timeout_ticks = (timeout_ms == 0) ? 0 : pdMS_TO_TICKS(timeout_ms);
+    return uart_read_bytes(UART_NUM, buf, len, timeout_ticks);
+}
+
+void i2c_master_init() {
+    i2c_config_t conf = {
+        .mode = I2C_MODE_MASTER,
+        .sda_io_num = I2C_MASTER_SDA_IO,
+        .scl_io_num = I2C_MASTER_SCL_IO,
+        .sda_pullup_en = GPIO_PULLUP_ENABLE,
+        .scl_pullup_en = GPIO_PULLUP_ENABLE,
+        .master.clk_speed = I2C_MASTER_FREQ_HZ,
+    };
+    i2c_param_config(I2C_MASTER_NUM, &conf);
+    i2c_driver_install(I2C_MASTER_NUM, conf.mode, 0, 0, 0);
+}
+
+uint8_t mpu9250_read_byte(uint8_t reg) {
+    uint8_t data;
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, reg, true);
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_READ, true);
+    i2c_master_read_byte(cmd, &data, I2C_MASTER_NACK);
+    i2c_master_stop(cmd);
+    i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+    return data;
+}
+
+void mpu9250_write_byte(uint8_t reg, uint8_t data) {
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, reg, true);
+    i2c_master_write_byte(cmd, data, true);
+    i2c_master_stop(cmd);
+    i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+}
+
+void mpu9250_init() {
+    mpu9250_write_byte(PWR_MGMT_1, 0x00);
+    vTaskDelay(100 / portTICK_PERIOD_MS);
+    printf("MPU9250 ID: 0x%02X\n", mpu9250_read_byte(WHO_AM_I));
+}
+
+void read_accelerometer(float *accel) {
+    uint8_t data[6];
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, ACCEL_XOUT_H, true);
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_READ, true);
+    i2c_master_read(cmd, data, 6, I2C_MASTER_LAST_NACK);
+    i2c_master_stop(cmd);
+    i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+
+    accel[0] = (int16_t)((data[0] << 8) | data[1]) * (2.0f * 9.81f) / 32768.0f;
+    accel[1] = (int16_t)((data[2] << 8) | data[3]) * (2.0f * 9.81f) / 32768.0f;
+    accel[2] = (int16_t)((data[4] << 8) | data[5]) * (2.0f * 9.81f) / 32768.0f;
+}
+
+void read_gyroscope(float *gyro) {
+    uint8_t data[6];
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_write_byte(cmd, GYRO_XOUT_H, true);
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (MPU9250_ADDR << 1) | I2C_MASTER_READ, true);
+    i2c_master_read(cmd, data, 6, I2C_MASTER_LAST_NACK);
+    i2c_master_stop(cmd);
+    i2c_master_cmd_begin(I2C_MASTER_NUM, cmd, 1000 / portTICK_PERIOD_MS);
+    i2c_cmd_link_delete(cmd);
+
+    gyro[0] = (int16_t)((data[0] << 8) | data[1]) * (250.0f * 3.14159f / 180.0f) / 32768.0f;
+    gyro[1] = (int16_t)((data[2] << 8) | data[3]) * (250.0f * 3.14159f / 180.0f) / 32768.0f;
+    gyro[2] = (int16_t)((data[4] << 8) | data[5]) * (250.0f * 3.14159f / 180.0f) / 32768.0f;
+}
+
+void microros_init() {
+    // Initialize UART
+    uart_config_t uart_config = {
+        .baud_rate = 115200,
+        .data_bits = UART_DATA_8_BITS,
+        .parity = UART_PARITY_DISABLE,
+        .stop_bits = UART_STOP_BITS_1,
+        .flow_ctrl = UART_HW_FLOWCTRL_DISABLE
+    };
+    uart_param_config(UART_NUM, &uart_config);
+    uart_driver_install(UART_NUM, BUF_SIZE * 2, 0, 0, NULL, 0);
+
+    // Set up Micro-ROS transport
+    rmw_uros_set_custom_transport(
+        true,
+        NULL,
+        esp32_serial_transport_open,
+        esp32_serial_transport_close,
+        esp32_serial_transport_write,
+        esp32_serial_transport_read
+    );
+
+    allocator = rcl_get_default_allocator();
+    rclc_support_init(&support, 0, NULL, &allocator);
+    rclc_node_init_default(&node, "mpu9250_node", "", &support);
+    
+    // Create publisher
+    rclc_publisher_init_default(
+        &publisher,
+        &node,
+        ROSIDL_GET_MSG_TYPE_SUPPORT(sensor_msgs, msg, Imu),
+        "imu_data");
+    
+    // Allocate message memory
+    imu_msg = sensor_msgs__msg__Imu__create();
+    imu_msg->header.frame_id.data = "imu_link";
+    imu_msg->header.frame_id.size = strlen("imu_link");
+    imu_msg->header.frame_id.capacity = imu_msg->header.frame_id.size + 1;
+}
+
+void microros_task(void *arg) {
+    while (1) {
+        float accel[3], gyro[3];
+        read_accelerometer(accel);
+        read_gyroscope(gyro);
+
+        imu_msg->linear_acceleration.x = accel[0];
+        imu_msg->linear_acceleration.y = accel[1];
+        imu_msg->linear_acceleration.z = accel[2];
+        imu_msg->angular_velocity.x = gyro[0];
+        imu_msg->angular_velocity.y = gyro[1];
+        imu_msg->angular_velocity.z = gyro[2];
+
+        rcl_ret_t ret = rcl_publish(&publisher, imu_msg, NULL);
+        if (ret != RCL_RET_OK) {
+            printf("Failed to publish: %ld\n", ret);
+        }
+        
+        vTaskDelay(100 / portTICK_PERIOD_MS);
+    }
+}
+
+void app_main() {
+    i2c_master_init();
+    mpu9250_init();
+    microros_init();
+    xTaskCreate(microros_task, "microros_task", 10000, NULL, 5, NULL);
 }
