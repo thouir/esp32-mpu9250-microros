@@ -1,0 +1,68 @@
+-- Component directory //bin does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //boot does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //dev does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //etc does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //home does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //lib does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //lib32 does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //lib64 does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //libx32 does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //media does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //mnt does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //opt does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //proc does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //root does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //run does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //sbin does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //srv does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //sys does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //tmp does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //usr does not contain a CMakeLists.txt file. No component will be added
+-- Component directory //var does not contain a CMakeLists.txt file. No component will be added
+-- ccache will be used for faster recompilation
+-- Building ESP-IDF components for target esp32
+-- Project sdkconfig file /micro_ros_espidf_component/sdkconfig
+Loading defaults file /micro_ros_espidf_component/sdkconfig.defaults...
+/micro_ros_espidf_component/sdkconfig.defaults:2 CONFIG_ESP_TASK_WDT was replaced with CONFIG_ESP_TASK_WDT_INIT
+-- App "my_esp_project" version: fdfcab5-dirty
+-- Adding linker script /micro_ros_espidf_component/build/esp-idf/esp_system/ld/memory.ld
+-- Adding linker script /opt/esp/idf/components/esp_system/ld/esp32/sections.ld.in
+-- Adding linker script /opt/esp/idf/components/esp_rom/esp32/ld/esp32.rom.ld
+-- Adding linker script /opt/esp/idf/components/esp_rom/esp32/ld/esp32.rom.api.ld
+-- Adding linker script /opt/esp/idf/components/esp_rom/esp32/ld/esp32.rom.libgcc.ld
+-- Adding linker script /opt/esp/idf/components/esp_rom/esp32/ld/esp32.rom.newlib-data.ld
+-- Adding linker script /opt/esp/idf/components/esp_rom/esp32/ld/esp32.rom.syscalls.ld
+-- Adding linker script /opt/esp/idf/components/esp_rom/esp32/ld/esp32.rom.newlib-funcs.ld
+-- Adding linker script /opt/esp/idf/components/soc/esp32/ld/esp32.peripherals.ld
+-- Using Micro XRCE-DDS middleware
+echo /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/atomic_workaround; \
+	mkdir /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/atomic_workaround; cd /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/atomic_workaround; \
+	/opt/esp/tools/xtensa-esp32-elf/esp-2022r1-11.2.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-ar x /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/install/lib/librcutils.a; \
+	/opt/esp/tools/xtensa-esp32-elf/esp-2022r1-11.2.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-strip atomic_64bits.c.obj --strip-symbol=__atomic_fetch_add_8; \
+	if [ 5 -ge 5 ] && [ 0 -ge 3 ]; then \
+		/opt/esp/tools/xtensa-esp32-elf/esp-2022r1-11.2.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-strip atomic_64bits.c.obj --strip-symbol=__atomic_load_8; \
+		/opt/esp/tools/xtensa-esp32-elf/esp-2022r1-11.2.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-strip atomic_64bits.c.obj --strip-symbol=__atomic_store_8; \
+		/opt/esp/tools/xtensa-esp32-elf/esp-2022r1-11.2.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-strip atomic_64bits.c.obj --strip-symbol=__atomic_exchange_8; \
+	fi; \
+	/opt/esp/tools/xtensa-esp32-elf/esp-2022r1-11.2.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-ar rc -s librcutils.a *.obj; \
+	cp -rf librcutils.a  /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/install/lib/librcutils.a; \
+	cd ..; \
+	rm -rf /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/atomic_workaround;
+/micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/atomic_workaround
+mkdir -p /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/libmicroros; cd /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/libmicroros; \
+for file in $(find /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/install/lib/ -name '*.a'); do \
+	folder=$(echo $file | sed -E "s/(.+)\/(.+).a/\2/"); \
+	mkdir -p $folder; cd $folder; /opt/esp/tools/xtensa-esp32-elf/esp-2022r1-11.2.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-ar x $file; \
+	for f in *; do \
+		mv $f ../$folder-$f; \
+	done; \
+	cd ..; rm -rf $folder; \
+done ; \
+/opt/esp/tools/xtensa-esp32-elf/esp-2022r1-11.2.0/xtensa-esp32-elf/bin/xtensa-esp32-elf-ar rc -s libmicroros.a *.obj; cp libmicroros.a /micro_ros_espidf_component/components/micro_ros_espidf_component; \
+cd ..; rm -rf libmicroros; \
+cp -R /micro_ros_espidf_component/components/micro_ros_espidf_component/micro_ros_src/install/include /micro_ros_espidf_component/components/micro_ros_espidf_component/include;
+-- Components: app_trace app_update bootloader bootloader_support bt cmock console cxx driver efuse esp-tls esp_adc esp_app_format esp_common esp_eth esp_event esp_gdbstub esp_hid esp_http_client esp_http_server esp_https_ota esp_https_server esp_hw_support esp_lcd esp_local_ctrl esp_netif esp_partition esp_phy esp_pm esp_psram esp_ringbuf esp_rom esp_system esp_timer esp_wifi espcoredump esptool_py fatfs freertos hal heap http_parser idf_test ieee802154 json log lwip main mbedtls micro_ros_espidf_component mpu9250 mqtt newlib nvs_flash openthread partition_table perfmon protobuf-c protocomm pthread sdmmc soc spi_flash spiffs tcp_transport ulp unity usb vfs wear_levelling wifi_provisioning wpa_supplicant xtensa
+-- Component paths: /opt/esp/idf/components/app_trace /opt/esp/idf/components/app_update /opt/esp/idf/components/bootloader /opt/esp/idf/components/bootloader_support /opt/esp/idf/components/bt /opt/esp/idf/components/cmock /opt/esp/idf/components/console /opt/esp/idf/components/cxx /opt/esp/idf/components/driver /opt/esp/idf/components/efuse /opt/esp/idf/components/esp-tls /opt/esp/idf/components/esp_adc /opt/esp/idf/components/esp_app_format /opt/esp/idf/components/esp_common /opt/esp/idf/components/esp_eth /opt/esp/idf/components/esp_event /opt/esp/idf/components/esp_gdbstub /opt/esp/idf/components/esp_hid /opt/esp/idf/components/esp_http_client /opt/esp/idf/components/esp_http_server /opt/esp/idf/components/esp_https_ota /opt/esp/idf/components/esp_https_server /opt/esp/idf/components/esp_hw_support /opt/esp/idf/components/esp_lcd /opt/esp/idf/components/esp_local_ctrl /opt/esp/idf/components/esp_netif /opt/esp/idf/components/esp_partition /opt/esp/idf/components/esp_phy /opt/esp/idf/components/esp_pm /opt/esp/idf/components/esp_psram /opt/esp/idf/components/esp_ringbuf /opt/esp/idf/components/esp_rom /opt/esp/idf/components/esp_system /opt/esp/idf/components/esp_timer /opt/esp/idf/components/esp_wifi /opt/esp/idf/components/espcoredump /opt/esp/idf/components/esptool_py /opt/esp/idf/components/fatfs /opt/esp/idf/components/freertos /opt/esp/idf/components/hal /opt/esp/idf/components/heap /opt/esp/idf/components/http_parser /opt/esp/idf/components/idf_test /opt/esp/idf/components/ieee802154 /opt/esp/idf/components/json /opt/esp/idf/components/log /opt/esp/idf/components/lwip /micro_ros_espidf_component/main /opt/esp/idf/components/mbedtls /micro_ros_espidf_component/components/micro_ros_espidf_component /micro_ros_espidf_component/components/mpu9250 /opt/esp/idf/components/mqtt /opt/esp/idf/components/newlib /opt/esp/idf/components/nvs_flash /opt/esp/idf/components/openthread /opt/esp/idf/components/partition_table /opt/esp/idf/components/perfmon /opt/esp/idf/components/protobuf-c /opt/esp/idf/components/protocomm /opt/esp/idf/components/pthread /opt/esp/idf/components/sdmmc /opt/esp/idf/components/soc /opt/esp/idf/components/spi_flash /opt/esp/idf/components/spiffs /opt/esp/idf/components/tcp_transport /opt/esp/idf/components/ulp /opt/esp/idf/components/unity /opt/esp/idf/components/usb /opt/esp/idf/components/vfs /opt/esp/idf/components/wear_levelling /opt/esp/idf/components/wifi_provisioning /opt/esp/idf/components/wpa_supplicant /opt/esp/idf/components/xtensa
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /micro_ros_espidf_component/build
