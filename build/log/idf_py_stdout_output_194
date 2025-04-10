@@ -24,7 +24,7 @@
 -- Project sdkconfig file /micro_ros_espidf_component/sdkconfig
 Loading defaults file /micro_ros_espidf_component/sdkconfig.defaults...
 /micro_ros_espidf_component/sdkconfig.defaults:2 CONFIG_ESP_TASK_WDT was replaced with CONFIG_ESP_TASK_WDT_INIT
--- App "my_esp_project" version: fdfcab5-dirty
+-- App "my_esp_project" version: daa29e6-dirty
 -- Adding linker script /micro_ros_espidf_component/build/esp-idf/esp_system/ld/memory.ld
 -- Adding linker script /opt/esp/idf/components/esp_system/ld/esp32/sections.ld.in
 -- Adding linker script /opt/esp/idf/components/esp_rom/esp32/ld/esp32.rom.ld

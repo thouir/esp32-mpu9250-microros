@@ -15,4 +15,4 @@ Merged 2 ELF sections
 Successfully created esp32 image.
 Generated /micro_ros_espidf_component/build/my_esp_project.bin
 [9/9] cd /micro_ros_espidf_component/build/esp-idf/esptool_py && /opt/esp/python_env/idf5.0_py3.8_env/bin/python /opt/esp/idf/components/partition_table/check_sizes.py --offset 0x8000 partition --type app /micro_ros_espidf_component/build/partition_table/partition-table.bin /micro_ros_espidf_component/build/my_esp_project.bin
-my_esp_project.bin binary size 0x3ec90 bytes. Smallest app partition is 0x100000 bytes. 0xc1370 bytes (75%) free.
+my_esp_project.bin binary size 0x3ed30 bytes. Smallest app partition is 0x100000 bytes. 0xc12d0 bytes (75%) free.
