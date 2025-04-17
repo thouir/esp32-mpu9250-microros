@@ -1,6 +1,3 @@
-
-//gyros+accel are working /////////////////////////////////////
-
 #include <stdio.h>
 #include <stdint.h>
 #include <string.h>
@@ -8,8 +5,6 @@
 #include "freertos/task.h"
 #include "driver/i2c.h"
 #include "driver/uart.h"
-
-// Micro-ROS includes
 #include <rcl/rcl.h>
 #include <rcl/error_handling.h>
 #include <rclc/rclc.h>
@@ -33,19 +28,66 @@
 #define PWR_MGMT_1           0x6B
 #define ACCEL_XOUT_H         0x3B
 #define GYRO_XOUT_H          0x43
-#define MAG_XOUT_L           0x03  // Magnetometer registers
+#define MAG_XOUT_L           0x03
 #define MAG_YOUT_L           0x05
 #define MAG_ZOUT_L           0x07
 #define MAG_CNTL             0x0A
 
+// Enhanced Kalman Filter Structure
+typedef struct {
+    float q_angle;   // Process noise for angle
+    float q_bias;    // Process noise for bias
+    float r_measure; // Measurement noise
+    float angle;     // Filtered angle
+    float bias;      // Gyro bias
+    float p[2][2];   // Error covariance matrix
+} KalmanFilter;
+
+// Global variables
 rcl_publisher_t publisher;
-sensor_msgs__msg__Imu *imu_msg;  // Changed to pointer
+sensor_msgs__msg__Imu *imu_msg;
 rclc_executor_t executor;
 rclc_support_t support;
 rcl_allocator_t allocator;
 rcl_node_t node;
 
-// Custom transport functions
+// Kalman Filter instances
+KalmanFilter kalman_accel_x = {.q_angle = 0.001f, .q_bias = 0.003f, .r_measure = 0.03f, .angle = 0.0f, .bias = 0.0f, .p = {{0.0f, 0.0f}, {0.0f, 0.0f}}};
+KalmanFilter kalman_accel_y = {.q_angle = 0.001f, .q_bias = 0.003f, .r_measure = 0.03f, .angle = 0.0f, .bias = 0.0f, .p = {{0.0f, 0.0f}, {0.0f, 0.0f}}};
+KalmanFilter kalman_accel_z = {.q_angle = 0.001f, .q_bias = 0.003f, .r_measure = 0.05f, .angle = 0.0f, .bias = 0.0f, .p = {{0.0f, 0.0f}, {0.0f, 0.0f}}};
+KalmanFilter kalman_gyro_x = {.q_angle = 0.001f, .q_bias = 0.003f, .r_measure = 0.01f, .angle = 0.0f, .bias = 0.0f, .p = {{0.0f, 0.0f}, {0.0f, 0.0f}}};
+KalmanFilter kalman_gyro_y = {.q_angle = 0.001f, .q_bias = 0.003f, .r_measure = 0.01f, .angle = 0.0f, .bias = 0.0f, .p = {{0.0f, 0.0f}, {0.0f, 0.0f}}};
+KalmanFilter kalman_gyro_z = {.q_angle = 0.001f, .q_bias = 0.003f, .r_measure = 0.02f, .angle = 0.0f, .bias = 0.0f, .p = {{0.0f, 0.0f}, {0.0f, 0.0f}}};
+
+// Enhanced Kalman update function
+float kalman_update(KalmanFilter *kf, float new_value, float rate, float dt) {
+    // Prediction step
+    kf->angle += dt * (rate - kf->bias);
+    kf->p[0][0] += dt * (dt * kf->p[1][1] - kf->p[0][1] - kf->p[1][0] + kf->q_angle);
+    kf->p[0][1] -= dt * kf->p[1][1];
+    kf->p[1][0] -= dt * kf->p[1][1];
+    kf->p[1][1] += kf->q_bias * dt;
+
+    // Update step
+    float y = new_value - kf->angle;
+    float s = kf->p[0][0] + kf->r_measure;
+    float k[2] = {kf->p[0][0]/s, kf->p[1][0]/s};
+    
+    kf->angle += k[0] * y;
+    kf->bias += k[1] * y;
+    
+    float p00 = kf->p[0][0];
+    float p01 = kf->p[0][1];
+    
+    kf->p[0][0] -= k[0] * p00;
+    kf->p[0][1] -= k[0] * p01;
+    kf->p[1][0] -= k[1] * p00;
+    kf->p[1][1] -= k[1] * p01;
+    
+    return kf->angle;
+}
+
+// Custom transport functions (unchanged from original)
 static bool esp32_serial_transport_open(struct uxrCustomTransport *transport) {
     (void)transport;
     return true;
@@ -69,6 +111,7 @@ static size_t esp32_serial_transport_read(struct uxrCustomTransport *transport, 
     return uart_read_bytes(UART_NUM, buf, len, timeout_ticks);
 }
 
+// I2C and MPU9250 functions (unchanged from original)
 void i2c_master_init() {
     i2c_config_t conf = {
         .mode = I2C_MODE_MASTER,
@@ -112,8 +155,6 @@ void mpu9250_init() {
     mpu9250_write_byte(PWR_MGMT_1, 0x00);
     vTaskDelay(100 / portTICK_PERIOD_MS);
     printf("MPU9250 ID: 0x%02X\n", mpu9250_read_byte(WHO_AM_I));
-    
-    // Initialize magnetometer (AK8963)
     mpu9250_write_byte(MAG_CNTL, 0x16); // Set magnetometer to continuous measurement mode
 }
 
@@ -195,7 +236,7 @@ void microros_init() {
 
     allocator = rcl_get_default_allocator();
     rclc_support_init(&support, 0, NULL, &allocator);
-    rclc_node_init_default(&node, "mpu9250_node", "", &support);
+    rclc_node_init_default(&node, "motion_glove_controller", "", &support);
     
     // Create publisher
     rclc_publisher_init_default(
@@ -212,29 +253,45 @@ void microros_init() {
 }
 
 void microros_task(void *arg) {
+    float dt = 0.01f; // Default 100Hz (10ms)
+    uint32_t last_time = xTaskGetTickCount();
+    
     while (1) {
         float accel[3], gyro[3], mag[3];
+        
         read_accelerometer(accel);
         read_gyroscope(gyro);
         read_magnetometer(mag);
-
-        imu_msg->linear_acceleration.x = accel[0];
-        imu_msg->linear_acceleration.y = accel[1];
-        imu_msg->linear_acceleration.z = accel[2];
-        imu_msg->angular_velocity.x = gyro[0];
-        imu_msg->angular_velocity.y = gyro[1];
-        imu_msg->angular_velocity.z = gyro[2];
         
-        // If you want to include the magnetometer data as well, you can add this to your msg
-        // However, the sensor_msgs/Imu message doesn't support magnetometer data natively,
-        // so you can choose to use other message types or publish the values separately.
+        // Calculate actual time difference
+        uint32_t now = xTaskGetTickCount();
+        dt = (now - last_time) * portTICK_PERIOD_MS / 1000.0f;
+        last_time = now;
+        
+        // Apply enhanced Kalman filters
+        imu_msg->linear_acceleration.x = kalman_update(&kalman_accel_x, accel[0], gyro[0], dt);
+        imu_msg->linear_acceleration.y = kalman_update(&kalman_accel_y, accel[1], gyro[1], dt);
+        imu_msg->linear_acceleration.z = kalman_update(&kalman_accel_z, accel[2], gyro[2], dt);
+        
+        imu_msg->angular_velocity.x = kalman_update(&kalman_gyro_x, gyro[0], 0, dt);
+        imu_msg->angular_velocity.y = kalman_update(&kalman_gyro_y, gyro[1], 0, dt);
+        imu_msg->angular_velocity.z = kalman_update(&kalman_gyro_z, gyro[2], 0, dt);
+        
+        // Set covariance matrices (example values)
+        imu_msg->linear_acceleration_covariance[0] = 0.04f;
+        imu_msg->linear_acceleration_covariance[4] = 0.04f;
+        imu_msg->linear_acceleration_covariance[8] = 0.04f;
+        
+        imu_msg->angular_velocity_covariance[0] = 0.02f;
+        imu_msg->angular_velocity_covariance[4] = 0.02f;
+        imu_msg->angular_velocity_covariance[8] = 0.02f;
         
         rcl_ret_t ret = rcl_publish(&publisher, imu_msg, NULL);
         if (ret != RCL_RET_OK) {
             printf("Failed to publish: %ld\n", ret);
         }
         
-        vTaskDelay(100 / portTICK_PERIOD_MS);
+        vTaskDelay(10 / portTICK_PERIOD_MS); // 100Hz update rate
     }
 }
 
