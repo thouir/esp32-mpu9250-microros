@@ -22566,34 +22566,6 @@
                 "id": "component-config-supplicant",
                 "title": "Supplicant",
                 "type": "menu"
-            },
-            {
-                "children": [
-                    {
-                        "children": [],
-                        "depends_on": null,
-                        "help": "Each MPU9250 needs to be calibrated before it will work properly.  When enabled, this will go through\na set of calibration instructions.",
-                        "id": "CALIBRATION_MODE",
-                        "name": "CALIBRATION_MODE",
-                        "range": null,
-                        "title": "When running, go into calibration mode.",
-                        "type": "bool"
-                    },
-                    {
-                        "children": [],
-                        "depends_on": null,
-                        "help": "This has been tested with 200 Hz, although all possible options should include 50, 100, 200 and 250 Hz.",
-                        "id": "SAMPLE_RATE_Hz",
-                        "name": "SAMPLE_RATE_Hz",
-                        "range": null,
-                        "title": "The sample rate of the MPU9250, in Hz",
-                        "type": "int"
-                    }
-                ],
-                "depends_on": null,
-                "id": "component-config-mpu9250-configuration",
-                "title": "MPU9250 Configuration",
-                "type": "menu"
             }
         ],
         "depends_on": null,

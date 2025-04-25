@@ -60,4 +60,3 @@
 /micro_ros_espidf_component/build/esp-idf/wifi_provisioning/libwifi_provisioning.a
 /micro_ros_espidf_component/build/esp-idf/main/libmain.a
 /micro_ros_espidf_component/build/esp-idf/micro_ros_espidf_component/libmicro_ros_espidf_component.a
-/micro_ros_espidf_component/build/esp-idf/mpu9250/libmpu9250.a

@@ -602,10 +602,3 @@
 /micro_ros_espidf_component/build/esp-idf/micro_ros_espidf_component/CMakeFiles/install.dir
 /micro_ros_espidf_component/build/esp-idf/micro_ros_espidf_component/CMakeFiles/install/local.dir
 /micro_ros_espidf_component/build/esp-idf/micro_ros_espidf_component/CMakeFiles/install/strip.dir
-/micro_ros_espidf_component/build/esp-idf/mpu9250/CMakeFiles/__idf_mpu9250.dir
-/micro_ros_espidf_component/build/esp-idf/mpu9250/CMakeFiles/edit_cache.dir
-/micro_ros_espidf_component/build/esp-idf/mpu9250/CMakeFiles/rebuild_cache.dir
-/micro_ros_espidf_component/build/esp-idf/mpu9250/CMakeFiles/list_install_components.dir
-/micro_ros_espidf_component/build/esp-idf/mpu9250/CMakeFiles/install.dir
-/micro_ros_espidf_component/build/esp-idf/mpu9250/CMakeFiles/install/local.dir
-/micro_ros_espidf_component/build/esp-idf/mpu9250/CMakeFiles/install/strip.dir

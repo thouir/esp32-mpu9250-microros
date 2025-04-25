@@ -397,8 +397,3 @@ if(NOT CMAKE_INSTALL_LOCAL_ONLY)
   include("/micro_ros_espidf_component/build/esp-idf/micro_ros_espidf_component/cmake_install.cmake")
 endif()
 
-if(NOT CMAKE_INSTALL_LOCAL_ONLY)
-  # Include the install script for the subdirectory.
-  include("/micro_ros_espidf_component/build/esp-idf/mpu9250/cmake_install.cmake")
-endif()
-
