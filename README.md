@@ -3,13 +3,13 @@ This project implements a ROS 2 node on ESP32 that reads data from an MPU9250 IM
 
 ## Features
 
-   - Reads 6-DOF data from the MPU9250 (accelerometer and gyroscope)
+   Reads 6-DOF data from the MPU9250 (accelerometer and gyroscope)
 
-   - Computes orientation using sensor fusion (output as quaternions)
+   Computes orientation using sensor fusion (output as quaternions)
 
-    -Determines direction based on pitch/roll analysis (e.g., turn, tilt)
+   Determines direction based on pitch/roll analysis (e.g., turn, tilt)
 
-    -Publishes three ROS 2 topics:
+   Publishes three ROS 2 topics:
 
         */imu/filtered – sensor_msgs/Imu with filtered accel & gyro
 
